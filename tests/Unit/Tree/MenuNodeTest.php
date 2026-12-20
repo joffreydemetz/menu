@@ -282,4 +282,80 @@ class MenuNodeTest extends TestCase
             $items
         );
     }
+
+    // -- 1.2.0 ---------------------------------------------------------------
+
+    /** spl_object_hash() is deprecated on PHP 8.6 */
+    public function testChildrenAreKeyedByObjectId(): void
+    {
+        $parent = new MenuNode();
+        $a = new MenuNode();
+        $b = new MenuNode();
+        $parent->addChild($a);
+        $parent->addChild($b);
+
+        $this->assertSame([\spl_object_id($a), \spl_object_id($b)], array_keys($parent->getChildren()));
+    }
+
+    public function testAddingTheSameChildTwiceKeepsOneEntry(): void
+    {
+        $parent = new MenuNode();
+        $child = new MenuNode();
+        $parent->addChild($child);
+        $parent->addChild($child);
+
+        $this->assertCount(1, $parent->getChildren());
+    }
+
+    /** the node stayed listed (and rendered) under its first parent */
+    public function testReparentingDetachesFromThePreviousParent(): void
+    {
+        $first = new MenuNode();
+        $second = new MenuNode();
+        $child = new MenuNode();
+
+        $first->addChild($child);
+        $second->addChild($child);
+
+        $this->assertSame([], $first->getChildren());
+        $this->assertSame([$child], array_values($second->getChildren()));
+        $this->assertSame($second, $child->getParent());
+    }
+
+    public static function linkProvider(): array
+    {
+        return [
+            'path' => ['/blog/', true],
+            'empty' => ['', true],
+            'anchor' => ['#', false],
+            'absolute' => ['https://example.com', false],
+            'absolute, upper case scheme' => ['HTTPS://EXAMPLE.COM/', false],
+            'protocol-relative' => ['//cdn.example.com/x', false],
+            'path carrying a URL in its query' => ['/go?to=https://example.com/', true],
+            'relative path carrying a URL' => ['go/http://example.com/', true],
+        ];
+    }
+
+    #[DataProvider('linkProvider')]
+    public function testIsInternalLooksAtTheStartOfTheLink(string $link, bool $internal): void
+    {
+        $this->assertSame($internal, (new MenuNode())->setLink($link)->isInternal());
+    }
+
+    /** in_array() without the strict flag found '1e1' == '10' */
+    public function testHasClassComparesStrictly(): void
+    {
+        $node = (new MenuNode())->addClass('10');
+
+        $this->assertFalse($node->hasClass('1e1'));
+        $this->assertTrue($node->hasClass('10'));
+    }
+
+    /** the string '0' was taken for an empty filter, and the class '0' for no class */
+    public function testHasClassTakesZeroAsAClass(): void
+    {
+        $this->assertFalse((new MenuNode())->setClass('a')->hasClass('0'));
+        $this->assertTrue((new MenuNode())->setClass('0')->hasClass('0'));
+        $this->assertTrue((new MenuNode())->setClass('a')->hasClass(''), 'an empty filter matches every node');
+    }
 }

@@ -591,4 +591,72 @@ class AbstractMenuTest extends TestCase
         }
         return $paths;
     }
+
+    // -- 1.2.0 ---------------------------------------------------------------
+
+    /** a protocol-relative link got the base URL glued in front of it */
+    public function testTheBaseUrlLeavesProtocolRelativeLinksAlone(): void
+    {
+        $menu = (new TestMenu([
+            TestMenu::item(['title' => 'CDN', 'link' => '//cdn.example.com/x']),
+        ]))->setConfig((new MenuConfig())->set('baseUrl', 'https://www.example.com/'));
+
+        $this->assertSame('//cdn.example.com/x', $menu->setMenu()->toTemplate()[0]['route']);
+    }
+
+    /** a path whose query carries a URL was taken for an external link */
+    public function testAPathCarryingAUrlGetsTheBaseUrl(): void
+    {
+        $menu = (new TestMenu([
+            TestMenu::item(['title' => 'Go', 'link' => '/go?to=https://other.example/']),
+        ]))->setConfig((new MenuConfig())->set('baseUrl', 'https://www.example.com/'));
+
+        $this->assertSame('https://www.example.com/go?to=https://other.example/', $menu->setMenu()->toTemplate()[0]['route']);
+    }
+
+    /** a truthy non-bool answer was a TypeError under strict_types */
+    public function testTheActiveCallbackAnswerIsCastToBool(): void
+    {
+        $menu = (new TestMenu([
+            TestMenu::item(['title' => 'Blog', 'link' => '/blog/']),
+            TestMenu::item(['title' => 'News', 'link' => '/news/']),
+        ]))->setNodeActiveCallback(fn (MenuNode $n) => '/blog/' === $n->getLink() ? 1 : 0);
+
+        $menu->activeRoute = '/elsewhere/';
+
+        $this->assertSame([true, false], array_column($menu->setMenu()->toTemplate(), 'active'));
+    }
+
+    public function testTheRouteCallbackMayReturnNothing(): void
+    {
+        $menu = (new TestMenu([TestMenu::item(['title' => 'Blog', 'link' => '/blog/'])]))
+            ->setNodeRouteCallback(function (MenuNode $n): void {
+                $n->setLink('/fr' . $n->getLink())->defRoute();
+            });
+
+        $this->assertSame('/fr/blog/', $menu->setMenu()->toTemplate()[0]['route']);
+    }
+
+    public static function pathBaseUrlProvider(): array
+    {
+        return [
+            'a path sharing the base URL prefix' => ['/fr', '/fruits/', '/fr/fruits/'],
+            'a path under the base URL' => ['/fr', '/fr/blog/', '/fr/blog/'],
+            'the base URL itself' => ['/fr', '/fr', '/fr'],
+            'the base URL with a query' => ['/fr', '/fr?x=1', '/fr?x=1'],
+            'a base URL with a trailing slash' => ['/fr/', '/fr/blog/', '/fr/blog/'],
+            'a base URL with a trailing slash, other path' => ['/fr/', '/fruits/', '/fr/fruits/'],
+            'a root base URL' => ['/', '/blog/', '/blog/'],
+        ];
+    }
+
+    /** a route only sharing the first characters of a path base URL was taken as prefixed */
+    #[DataProvider('pathBaseUrlProvider')]
+    public function testAPathBaseUrlPrefixesWholeSegments(string $baseUrl, string $link, string $route): void
+    {
+        $menu = (new TestMenu([TestMenu::item(['title' => 'Item', 'link' => $link])]))
+            ->setConfig((new MenuConfig())->set('baseUrl', $baseUrl));
+
+        $this->assertSame($route, $menu->setMenu()->toTemplate()[0]['route']);
+    }
 }

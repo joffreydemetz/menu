@@ -22,7 +22,7 @@ composer require jdz/menu
 
 ## Requirements
 
-- PHP 8.2 or higher
+- PHP 8.2 or higher (tested on 8.2 to 8.6)
 - [`jdz/data`](https://jdz.joffreydemetz.com/data) (pulled automatically — used by `MenuConfig`)
 
 ## How it works
@@ -80,11 +80,11 @@ $tree = $menu->setMenu()->toTemplate();
 |---------------|----------|----------------------------------------------------|
 | `id`          | int\|string |                                                 |
 | `title`       | string   |                                                    |
-| `link`        | string   | `#` and absolute `http(s)://` URLs are treated as external |
-| `component`   | string   | used to dispatch per-component parser callbacks    |
+| `link`        | string   | `#`, `http(s)://…` and protocol-relative `//…` links are external; stored HTML-encoded (`&` → `&amp;`) |
+| `component`   | string   | the key of the per-component parser callbacks (see *Callbacks*) |
 | `class`       | string   | space-separated CSS classes                        |
 | `icon`        | string   |                                                    |
-| `target`      | string   | `blank` / `self` / `parent` → rendered as `_blank` etc. |
+| `target`      | string   | `blank` / `self` / `parent`; rendered as given, `MenuNode::getAttrTarget()` gives `_blank` etc. |
 | `slug`        | string   |                                                    |
 | `modal`       | string   | non-empty marks the node as a modal trigger        |
 | `params`      | array    |                                                    |
@@ -97,7 +97,7 @@ $tree = $menu->setMenu()->toTemplate();
 
 ```php
 [
-    'route'     => '/blog/',   // null when link is '#' or empty
+    'route'     => '/blog/',   // null when link is '#' or empty; HTML-encoded (`&amp;`)
     'separator' => false,
     'active'    => true,
     'modal'     => false,
@@ -119,14 +119,20 @@ Add your own keys per node by overriding `extraNodeData(MenuNode $node): array`.
 
 `toTemplate()` builds the menu itself when `setMenu()` was not called.
 
+The `route` keeps the link as stored, HTML-encoded (`/a?x=1&amp;y=2`): an auto-escaping view encodes it a second time (`&amp;amp;`), and `$activeRoute` only matches such a link in the same encoded form. Whether 2.0.0 stores the raw link is not decided yet.
+
+A node is active when its link equals `$activeRoute`, or when the active callback says so. On the home page (`$activeRoute === '/'`) every node with an empty link is active too, a link-less dropdown parent included.
+
 ## MenuNode
 
 `JDZ\Menu\Tree\MenuNode` is the tree node. Useful methods when writing callbacks or attribute formatters:
 
-- `getId() / getTitle() / getLink() / getClass() / getIcon() / getTarget() / getSlug() / getComponent() / getModal() / getParams() / getRoute()`
-- `isActive() / isSeparator() / isModal() / isRoot() / isInternal() / hasChildren() / hasClass($classes)`
-- `getChildren() / getParent()`
-- `addClass(string $value, bool $merge = false)` / `setActive()` (propagates to ancestors) / `setAnchorAttribute($key, $value)`
+- `getId() / getTitle() / getLink() / getClass() / getIcon() / getTarget() / getSlug() / getComponent() / getModal() / getParams() / getParam($key) / getRoute()`
+- `isActive() / isSeparator() / isModal() / isRoot() / isIgnored() / isInternal() / hasChildren() / hasParent() / hasClass($classes)`
+- `getChildren()` (keyed by `spl_object_id()`) / `getParent()` / `getAttrTarget()` (`_blank`, `_parent`, `_self` or `null`) / `getAnchorAttributes()`
+- `setId() / setTitle() / setLink() / setClass() / setIcon() / setTarget() / setSlug() / setComponent() / setModal() / setParams() / setSeparator() / setIgnore()`, each returning the node
+- `addClass(string $value, bool $merge = false)` — **replaces** the classes unless `$merge` is true / `setActive()` (propagates to ancestors) / `setAnchorAttribute($key, $value)`
+- `defRoute()` — sets the route from the link (`null` for `#` or an empty link); call it after `setLink()` in a route callback
 
 ## Callbacks
 
@@ -141,11 +147,16 @@ $menu
     // Rewrite the displayed title (return string).
     ->setNodeTitleCallback(fn (MenuNode $n) => strtoupper($n->getTitle()))
 
-    // Post-process the route just before render.
-    ->setNodeRouteCallback(fn (MenuNode $n) => $n)
+    // Change the route just before render: the callback changes the node
+    // itself, what it returns is ignored.
+    ->setNodeRouteCallback(function (MenuNode $n): void {
+        $n->setLink('/fr' . $n->getLink())->defRoute();
+    })
 
     // Per-component item parsing ('_' is the fallback for any component).
-    ->setNodeParserCallback('blog', fn (object $item) => $item)
+    // Not run by the package: your subclass calls $this->nodeParser($item)
+    // in prepareItems(). 2.0.0 runs it from appendItems().
+    ->setNodeParserCallback('blog', fn (\stdClass $item) => $item)
 
     // Inject extra children onto a node as it's appended.
     ->setNodeAppendChildrenCallback(fn (MenuNode $n) => null);
@@ -157,6 +168,8 @@ Public tuning properties:
 - `$showChildren` — `false` renders the top level only
 - `$dropdown` / `$dropdownClass` — the dropdown marks on nodes with rendered children (see *Rendered output*)
 - `$ignoreClasses` — nodes carrying any listed class are skipped during render
+
+`$onlyClasses` (render only the nodes carrying one of the listed classes, at every level) is protected: set it in your subclass.
 
 ## Configuration
 
@@ -177,7 +190,7 @@ Two keys drive the rendering: `requestUri` is the active route when `$activeRout
 
 ## Changelog
 
-- **1.1.0** (2026-10-11) — `$showChildren`, `$dropdown` + `$dropdownClass` and `MenuConfig` (`requestUri`, `baseUrl`) drive `render()` (they were never read); nested nodes render their `route` (it was `null`); the route callback sees every node; `toTemplate()` builds the menu when `setMenu()` was not called (uninitialised-property Error); `MenuNode::getRoute()` defines the route itself; `MenuConfig` path getters cast (an int was a TypeError), `language: false` reads as `null`.
+See [CHANGELOG.md](CHANGELOG.md); [UPGRADE.md](UPGRADE.md) lists what 2.0.0 changes.
 
 ## Not included
 
