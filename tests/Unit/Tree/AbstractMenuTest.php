@@ -62,7 +62,7 @@ class AbstractMenuTest extends TestCase
         ]);
 
         $this->assertSame([[
-            'route' => '/blog/?a=1&amp;b=2',
+            'route' => '/blog/?a=1&b=2',
             'separator' => false,
             'active' => false,
             'modal' => true,
@@ -657,5 +657,68 @@ class AbstractMenuTest extends TestCase
             ->setConfig((new MenuConfig())->set('baseUrl', $baseUrl));
 
         $this->assertSame($route, $menu->setMenu()->toTemplate()[0]['route']);
+    }
+
+    // -- 2.0.0 ---------------------------------------------------------------
+
+    public function testALinkWithTwoParametersIsActive(): void
+    {
+        foreach (['/list/?a=1&b=2', '/list/?a=1&amp;b=2'] as $link) {
+            $menu = new TestMenu([TestMenu::item(['title' => 'List', 'link' => $link])]);
+            $menu->activeRoute = '/list/?a=1&b=2';
+
+            $item = $menu->toTemplate()[0];
+            $this->assertSame([true, '/list/?a=1&b=2'], [$item['active'], $item['route']]);
+        }
+    }
+
+    public function testTheParsersRunOnEachItem(): void
+    {
+        $items = [
+            TestMenu::item(['id' => 1, 'title' => 'Blog', 'component' => 'blog', 'children' => [
+                TestMenu::item(['id' => 2, 'title' => 'News', 'component' => 'blog']),
+                TestMenu::item(['id' => 3, 'title' => 'Page', 'component' => 'page']),
+            ]]),
+            TestMenu::item(['title' => 'Bar', 'component' => 'blog', 'separator' => true]),
+            (object) ['separator' => true, 'title' => 'No component', 'class' => ''],
+        ];
+        $menu = (new TestMenu($items))
+            ->setNodeParserCallback('blog', function (object $item): object {
+                $item->title .= ' (blog)';
+                return $item;
+            })
+            ->setNodeParserCallback('_', function (object $item): object {
+                $item->title .= ' (other)';
+                return $item;
+            });
+
+        $expected = ['Blog (blog)', 'Bar (blog)', 'No component (other)'];
+        $tree = $menu->setMenu()->toTemplate();
+        $this->assertSame($expected, array_column($tree, 'title'));
+        $this->assertSame(['News (blog)', 'Page (other)'], array_column($tree[0]['children'], 'title'));
+
+        // built again from the same items: parsed once each, the items themselves unchanged
+        $this->assertSame($expected, array_column($menu->setMenu()->toTemplate(), 'title'));
+        $this->assertSame('Blog', $items[0]->title);
+    }
+
+    public function testAParserMayReplaceTheItemAndGiveItChildren(): void
+    {
+        $menu = (new TestMenu([TestMenu::item(['title' => 'Blog', 'component' => 'blog'])]))
+            ->setNodeParserCallback('blog', fn(object $item): object => TestMenu::item([
+                'title' => 'Journal',
+                'children' => [TestMenu::item(['title' => 'Latest'])],
+            ]));
+
+        $tree = $menu->toTemplate();
+        $this->assertSame(['Journal', 'Latest'], [$tree[0]['title'], $tree[0]['children'][0]['title']]);
+    }
+
+    public function testWithoutAParserTheItemsAreAppendedAsTheyAre(): void
+    {
+        $menu = (new TestMenu([TestMenu::item(['title' => 'Blog', 'component' => 'blog'])]))
+            ->setNodeParserCallback('page', fn(object $item): object => TestMenu::item(['title' => 'no']));
+
+        $this->assertSame('Blog', $menu->toTemplate()[0]['title']);
     }
 }

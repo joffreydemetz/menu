@@ -55,7 +55,7 @@ abstract class AbstractMenu implements MenuTreeInterface
     /**
      * Item parsers keyed by component, `_` being the fallback; see nodeParser().
      *
-     * @var array<string, \Closure>
+     * @var array<string, \Closure(object): object>
      */
     protected array $nodeParserCallbacks = [];
     /**
@@ -110,9 +110,9 @@ abstract class AbstractMenu implements MenuTreeInterface
     /**
      * Registers the item parser of a component, replacing any previous one; the
      * `_` component is the fallback for the components without their own. The
-     * parsers run only through nodeParser(), which this package does not call.
+     * parsers run on each item, separators included, before its node is built.
      *
-     * @param \Closure(\stdClass): \stdClass $callback Receives the item, returns the parsed item.
+     * @param \Closure(object): object $callback Receives a copy of the item, returns the parsed item.
      */
     public function setNodeParserCallback(string $component, \Closure $callback): static
     {
@@ -235,8 +235,8 @@ abstract class AbstractMenu implements MenuTreeInterface
     }
 
     /**
-     * Appends the items as nodes under the current node, recursing into their
-     * children. A separator item becomes a separator node with only its title and
+     * Parses the items (see nodeParser()) and appends them as nodes under the
+     * current node, recursing into their children. A separator item becomes a separator node with only its title and
      * class; every other node then goes through the append-children callbacks.
      *
      * @param list<object> $items Items shaped as prepareItems() returns them.
@@ -244,6 +244,9 @@ abstract class AbstractMenu implements MenuTreeInterface
     protected function appendItems(array $items = []): void
     {
         foreach ($items as $item) {
+            // a copy: the parsers change the item, and prepareItems() may give the same ones again
+            $item = $this->nodeParser(clone $item);
+
             if (true === $item->separator) {
                 $node = $this->createNode();
                 $node->addClass($item->class)
@@ -320,7 +323,7 @@ abstract class AbstractMenu implements MenuTreeInterface
         }
 
         if (null !== $this->nodeActiveCallback) {
-            return (bool) call_user_func($this->nodeActiveCallback, $node);
+            return (bool) ($this->nodeActiveCallback)($node);
         }
 
         return false;
@@ -335,7 +338,7 @@ abstract class AbstractMenu implements MenuTreeInterface
      *                                    ignored or filtered out by $onlyClasses
      *                                    or $ignoreClasses.
      */
-    protected function render(MenuNode $node): array|bool
+    protected function render(MenuNode $node): array|false
     {
         if ($this->onlyClasses) {
             if (!$node->hasClass($this->onlyClasses)) {
@@ -357,7 +360,7 @@ abstract class AbstractMenu implements MenuTreeInterface
         $node->defRoute();
         $this->nodeRoute($node);
 
-        list($containerAttrs, $linkAttrs) = $this->nodeParseAttributes($node);
+        [$containerAttrs, $linkAttrs] = $this->nodeParseAttributes($node);
 
         $node->toAnchorAttributes($linkAttrs);
 
@@ -442,6 +445,10 @@ abstract class AbstractMenu implements MenuTreeInterface
     /**
      * The attributes with a class added once (the formatters may have put it
      * there already, as a string or a list).
+     *
+     * @param array<string, mixed> $attrs
+     *
+     * @return array<string, mixed>
      */
     private function withClass(array $attrs, string $class): array
     {
@@ -462,17 +469,13 @@ abstract class AbstractMenu implements MenuTreeInterface
     /**
      * Runs the parser callback of the item's component, or the `_` fallback, and
      * returns the parsed item; the item is returned unchanged when neither is set.
-     * The package never calls it: a subclass does, for instance in prepareItems().
+     * appendItems() calls it on each item.
      */
-    protected function nodeParser(\stdClass $item): \stdClass
+    protected function nodeParser(object $item): object
     {
-        if (isset($this->nodeParserCallbacks[$item->component]) && \is_callable($this->nodeParserCallbacks[$item->component])) {
-            $item = \call_user_func($this->nodeParserCallbacks[$item->component], $item);
-        } elseif (isset($this->nodeParserCallbacks['_']) && \is_callable($this->nodeParserCallbacks['_'])) {
-            $item = \call_user_func($this->nodeParserCallbacks['_'], $item);
-        }
+        $parser = $this->nodeParserCallbacks[$item->component ?? ''] ?? $this->nodeParserCallbacks['_'] ?? null;
 
-        return $item;
+        return null !== $parser ? $parser($item) : $item;
     }
 
     /**
@@ -481,9 +484,7 @@ abstract class AbstractMenu implements MenuTreeInterface
     protected function nodeChildrenAppend(MenuNode $node): void
     {
         foreach ($this->nodeAppendChildrenCallbacks as $callback) {
-            if (\is_callable($callback)) {
-                \call_user_func($callback, $node);
-            }
+            $callback($node);
         }
     }
 
@@ -493,12 +494,7 @@ abstract class AbstractMenu implements MenuTreeInterface
      */
     protected function nodeTitle(MenuNode $node): string
     {
-        if (\is_callable($this->nodeTitleCallback)) {
-            $title = \call_user_func($this->nodeTitleCallback, $node);
-        } else {
-            $title = $node->getTitle();
-        }
-        return $title;
+        return null !== $this->nodeTitleCallback ? ($this->nodeTitleCallback)($node) : $node->getTitle();
     }
 
     /**
@@ -507,8 +503,8 @@ abstract class AbstractMenu implements MenuTreeInterface
     protected function nodeRoute(MenuNode $node): void
     {
         // the callback changes the node itself; what it returns is ignored
-        if (\is_callable($this->nodeRouteCallback)) {
-            \call_user_func($this->nodeRouteCallback, $node);
+        if (null !== $this->nodeRouteCallback) {
+            ($this->nodeRouteCallback)($node);
         }
     }
 

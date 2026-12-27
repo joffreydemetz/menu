@@ -11,16 +11,14 @@ use PHPUnit\Framework\TestCase;
 
 class MenuNodeTest extends TestCase
 {
-    public function testSetLinkEncodesBareAmpersandIdempotently(): void
+    public function testSetLinkKeepsTheLinkAsItIs(): void
     {
-        $node = new MenuNode();
+        foreach (['a&b', '/a?x=1&y=2', '/a*-*b*--*c', '/a?q=&quot;&#39;&&', '/é?a=b'] as $link) {
+            $this->assertSame($link, (new MenuNode())->setLink($link)->getLink());
+        }
 
-        $node->setLink('a&b');
-        $this->assertSame('a&amp;b', $node->getLink());
-
-        // already-encoded entity must survive a second pass unchanged
-        $node->setLink('a&amp;b');
-        $this->assertSame('a&amp;b', $node->getLink());
+        // a link stored encoded gives the same one
+        $this->assertSame('/a?x=1&y=2', (new MenuNode())->setLink('/a?x=1&amp;y=2')->getLink());
     }
 
     public function testAddClassDeduplicates(): void
@@ -141,7 +139,7 @@ class MenuNodeTest extends TestCase
             match ($n->getId()) {
                 2 => $n->setIgnore(true),
                 3 => $n->setIgnore(true)->setIgnore(false),
-                4 => $n->set('ignore', 1),
+                4 => $n->setIgnore(true),
                 default => null,
             };
         });
@@ -217,57 +215,6 @@ class MenuNodeTest extends TestCase
             [['lang' => 'fr', 'count' => 3, 'missing' => null]],
             self::pick($menu->setMenu()->toTemplate(), 'lang', 'count', 'missing'),
         );
-    }
-
-    public static function deprecatedSetProvider(): array
-    {
-        return [
-            'id' => ['id', 7, 'id', 7],
-            'title is cast to string' => ['title', 12, 'title', '12'],
-            'icon' => ['icon', 'star', 'icon', 'star'],
-            'target' => ['target', 'blank', 'target', 'blank'],
-            'slug' => ['slug', 'news', 'slug', 'news'],
-            'component' => ['component', 'blog', 'component', 'blog'],
-            'modal' => ['modal', 'login', 'modal', true],
-            'link is encoded' => ['link', '/a?x=1&y=2', 'route', '/a?x=1&amp;y=2'],
-            'class replaces the item classes' => ['class', 'b c', 'class', 'b c'],
-            'params merge into the item params' => ['params', ['b' => 3, 'c' => 4], 'params', ['a' => 1, 'b' => 3, 'c' => 4]],
-            'separator' => ['separator', true, 'separator', true],
-            'active' => ['active', true, 'active', true],
-            'separator from a database row is cast to bool' => ['separator', 1, 'separator', true],
-            'active from a database row is cast to bool' => ['active', '0', 'active', false],
-            'link is cast to string' => ['link', 5, 'route', '5'],
-            'class is cast to string' => ['class', 5, 'class', '5'],
-        ];
-    }
-
-    #[DataProvider('deprecatedSetProvider')]
-    public function testDeprecatedSetWritesTheNamedField(string $name, mixed $value, string $key, mixed $expected): void
-    {
-        $menu = (new TestMenu([
-            TestMenu::item(['title' => 'Item', 'link' => '/item/', 'class' => 'a', 'params' => ['a' => 1, 'b' => 2]]),
-        ]))
-            ->setNodeAppendChildrenCallback(function (MenuNode $n) use ($name, $value): void {
-                $n->set($name, $value);
-            })
-            ->withExtraData(fn(MenuNode $n): array => ['component' => $n->getComponent(), 'params' => $n->getParams()]);
-
-        $this->assertSame($expected, $menu->setMenu()->toTemplate()[0][$key]);
-    }
-
-    public function testDeprecatedSetIgnoresOtherNames(): void
-    {
-        $items = [TestMenu::item(['title' => 'Item', 'link' => '/item/'])];
-        $expected = (new TestMenu($items))->setMenu()->toTemplate();
-
-        $menu = (new TestMenu($items))->setNodeAppendChildrenCallback(function (MenuNode $n): void {
-            $n->set('anchorAttributes', ['rel' => 'nofollow']);
-            $n->set('children', [(new MenuNode())->setTitle('Injected')]);
-            $n->set('route', '/hijacked/');
-            $n->set('nope', 'x');
-        });
-
-        $this->assertSame($expected, $menu->setMenu()->toTemplate());
     }
 
     /**

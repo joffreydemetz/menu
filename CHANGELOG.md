@@ -1,5 +1,16 @@
 # Changelog
 
+## 2.0.0 — 2026-12-28
+
+Requires PHP 8.5 (tested on 8.5 and 8.6) and `jdz/data ^3.0`. Read [UPGRADE.md](UPGRADE.md) before moving from 1.x.
+
+- `MenuNode::setLink()` stores the link as it is; it HTML-encoded each `&`. A link with two parameters is now marked active when it is the current route, and an auto-escaping view no longer prints `&amp;amp;`. A link given encoded (`&amp;`) is read as `&`. The placeholders of the old encoding are gone (`/a*-*b` became `/a&#b`).
+- The parser callbacks (`setNodeParserCallback()`) run: `appendItems()` calls `nodeParser()` on a copy of each item, separators included. They were registered and never called.
+- `nodeParser()` takes and returns an `object`, and an item without a `component` gets the `_` parser.
+- `AbstractMenu::render()` returns `array|false`.
+- Removed: `MenuNode::set()`, deprecated since 1.2.0.
+- PHPUnit 13.
+
 ## 1.2.0 — 2026-12-20
 
 PHP 8.2 to 8.6 compatibility; still `php >=8.2`. Read [UPGRADE.md](UPGRADE.md) for what 2.0.0 changes.

@@ -12,7 +12,7 @@ You feed it a flat (or nested) list of items; it assembles a tree of nodes, flag
 - 🪝 **Pluggable callbacks** — customise active detection, titles, routes, per-component parsing
 - 🎨 **Attribute hooks** — override link/container attribute formatting for your markup
 - 🚫 **Class filtering** — include/ignore nodes by CSS class (e.g. hide `guest`/`logged` items)
-- ✅ **Type-safe, zero coupling** — PHP 8.2+, depends only on `jdz/data`; no DB, no framework
+- ✅ **Type-safe, zero coupling** — PHP 8.5+, depends only on `jdz/data`; no DB, no framework
 
 ## Installation
 
@@ -22,7 +22,7 @@ composer require jdz/menu
 
 ## Requirements
 
-- PHP 8.2 or higher (tested on 8.2 to 8.6)
+- PHP 8.5 or higher (tested on 8.5 and 8.6); on PHP 8.2 to 8.4, use `^1.2`
 - [`jdz/data`](https://jdz.joffreydemetz.com/data) (pulled automatically — used by `MenuConfig`)
 
 ## How it works
@@ -80,7 +80,7 @@ $tree = $menu->setMenu()->toTemplate();
 |---------------|----------|----------------------------------------------------|
 | `id`          | int\|string |                                                 |
 | `title`       | string   |                                                    |
-| `link`        | string   | `#`, `http(s)://…` and protocol-relative `//…` links are external; stored HTML-encoded (`&` → `&amp;`) |
+| `link`        | string   | `#`, `http(s)://…` and protocol-relative `//…` links are external; not HTML-encoded, the view escapes it |
 | `component`   | string   | the key of the per-component parser callbacks (see *Callbacks*) |
 | `class`       | string   | space-separated CSS classes                        |
 | `icon`        | string   |                                                    |
@@ -97,7 +97,7 @@ $tree = $menu->setMenu()->toTemplate();
 
 ```php
 [
-    'route'     => '/blog/',   // null when link is '#' or empty; HTML-encoded (`&amp;`)
+    'route'     => '/blog/',   // null when link is '#' or empty; not HTML-encoded
     'separator' => false,
     'active'    => true,
     'modal'     => false,
@@ -119,7 +119,7 @@ Add your own keys per node by overriding `extraNodeData(MenuNode $node): array`.
 
 `toTemplate()` builds the menu itself when `setMenu()` was not called.
 
-The `route` keeps the link as stored, HTML-encoded (`/a?x=1&amp;y=2`): an auto-escaping view encodes it a second time (`&amp;amp;`), and `$activeRoute` only matches such a link in the same encoded form. Whether 2.0.0 stores the raw link is not decided yet.
+Every value is raw, the `route` included (`/a?x=1&y=2`): the view escapes it. A link stored encoded (`&amp;`) is read as `&`.
 
 A node is active when its link equals `$activeRoute`, or when the active callback says so. On the home page (`$activeRoute === '/'`) every node with an empty link is active too, a link-less dropdown parent included.
 
@@ -153,10 +153,9 @@ $menu
         $n->setLink('/fr' . $n->getLink())->defRoute();
     })
 
-    // Per-component item parsing ('_' is the fallback for any component).
-    // Not run by the package: your subclass calls $this->nodeParser($item)
-    // in prepareItems(). 2.0.0 runs it from appendItems().
-    ->setNodeParserCallback('blog', fn (\stdClass $item) => $item)
+    // Per-component item parsing ('_' is the fallback for any component):
+    // receives a copy of each item before its node is built, returns the item to use.
+    ->setNodeParserCallback('blog', fn (object $item) => $item)
 
     // Inject extra children onto a node as it's appended.
     ->setNodeAppendChildrenCallback(fn (MenuNode $n) => null);
@@ -190,7 +189,7 @@ Two keys drive the rendering: `requestUri` is the active route when `$activeRout
 
 ## Changelog
 
-See [CHANGELOG.md](CHANGELOG.md); [UPGRADE.md](UPGRADE.md) lists what 2.0.0 changes.
+See [CHANGELOG.md](CHANGELOG.md); [UPGRADE.md](UPGRADE.md) to move from 1.x to 2.0.0.
 
 ## Not included
 

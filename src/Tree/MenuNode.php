@@ -68,7 +68,7 @@ class MenuNode
     }
 
     /**
-     * The link as stored by setLink(), with each bare `&` encoded as `&amp;`.
+     * The link, not HTML-encoded.
      */
     public function getLink(): string
     {
@@ -301,56 +301,6 @@ class MenuNode
     // -- Existing methods ------------------------------------------------------
 
     /**
-     * Writes one field by name, casting database values; other names are ignored.
-     *
-     * @deprecated since 1.2.0, removed in 2.0.0: use the typed setters (setTitle(), setLink(), setClass(), setParams(), setActive()…)
-     */
-    public function set(string $name, mixed $value): void
-    {
-        if ('params' === $name) {
-            foreach ($value as $k => $v) {
-                $this->params[$k] = $v;
-            }
-            return;
-        }
-
-        if ('link' === $name) {
-            $this->setLink((string) $value);
-            return;
-        }
-
-        if ('class' === $name) {
-            $this->addClass((string) $value);
-            return;
-        }
-
-        switch ($name) {
-            case 'title':
-            case 'icon':
-            case 'target':
-            case 'slug':
-            case 'component':
-            case 'modal':
-                $value = (string) $value;
-                break;
-
-            case 'ignore':
-            case 'separator':
-            case 'active':
-                $value = (bool) $value;
-                break;
-
-            case 'id':
-                break;
-
-            default:
-                return;
-        }
-
-        $this->{$name} = $value;
-    }
-
-    /**
      * Whether render() skips the node; same as isIgnored().
      */
     public function ignoreIt(): bool
@@ -379,20 +329,12 @@ class MenuNode
     }
 
     /**
-     * Sets the link, HTML-encoding each bare `&` as `&amp;`. An `&amp;` already
-     * there stays as it is, and so do `&&`, numeric entities (`&#...`) and named
-     * entities such as `&quot;`. The route is not updated: call defRoute().
+     * Sets the link, not HTML-encoded: the view escapes it. An `&amp;` (a link stored
+     * encoded) is read as `&`. The route is not updated: call defRoute().
      */
     public function setLink(string $value): static
     {
-        $value = str_replace('&&', '*--*', $value);
-        $value = str_replace('&#', '*-*', $value);
-        $value = str_replace('&amp;', '&', $value);
-        $value = preg_replace('|&(?![\w]+;)|', '&amp;', $value);
-        $value = str_replace('*-*', '&#', $value);
-        $value = str_replace('*--*', '&&', $value);
-
-        $this->link = $value;
+        $this->link = str_replace('&amp;', '&', $value);
 
         return $this;
     }
@@ -527,13 +469,7 @@ class MenuNode
 
         $list = '' !== $this->class ? explode(' ', $this->class) : [];
 
-        foreach ($list as $class) {
-            if (in_array($class, array_map('strval', $classes), true)) {
-                return true;
-            }
-        }
-
-        return false;
+        return [] !== array_intersect($list, array_map('strval', $classes));
     }
 
     /**
@@ -544,12 +480,7 @@ class MenuNode
      */
     public function getAttrTarget(): ?string
     {
-        if (in_array($this->target, ['blank', 'parent', 'self'], true)) {
-            $target = '_' . $this->target;
-        } else {
-            $target = null;
-        }
-        return $target;
+        return in_array($this->target, ['blank', 'parent', 'self'], true) ? '_' . $this->target : null;
     }
 
     /**
