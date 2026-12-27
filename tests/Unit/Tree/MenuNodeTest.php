@@ -148,7 +148,7 @@ class MenuNodeTest extends TestCase
 
         $this->assertSame(
             [['title' => 'Home'], ['title' => 'Restored']],
-            self::pick($menu->setMenu()->toTemplate(), 'title')
+            self::pick($menu->setMenu()->toTemplate(), 'title'),
         );
     }
 
@@ -164,21 +164,21 @@ class MenuNodeTest extends TestCase
 
         $this->assertSame(
             [['title' => 'Login', 'class' => 'nav public']],
-            self::pick($menu->setMenu()->toTemplate(), 'title', 'class')
+            self::pick($menu->setMenu()->toTemplate(), 'title', 'class'),
         );
     }
 
     public function testAnchorAttributesOverrideAndExtendTheFormattedLinkAttrs(): void
     {
         $menu = (new TestMenu([TestMenu::item(['title' => 'Docs', 'link' => '/docs/'])]))
-            ->withLinkAttributes(fn (MenuNode $n): array => ['href' => $n->getLink(), 'class' => 'nav-link'])
+            ->withLinkAttributes(fn(MenuNode $n): array => ['href' => $n->getLink(), 'class' => 'nav-link'])
             ->setNodeAppendChildrenCallback(function (MenuNode $n): void {
                 $n->setAnchorAttribute('class', 'nav-link external')->setAnchorAttribute('rel', 'nofollow');
             });
 
         $this->assertSame(
             ['href' => '/docs/', 'class' => 'nav-link external', 'rel' => 'nofollow'],
-            $menu->setMenu()->toTemplate()[0]['linkAttrs']
+            $menu->setMenu()->toTemplate()[0]['linkAttrs'],
         );
     }
 
@@ -207,7 +207,7 @@ class MenuNodeTest extends TestCase
     public function testGetParamReadsOneItemParam(): void
     {
         $menu = (new TestMenu([TestMenu::item(['title' => 'Blog', 'params' => ['lang' => 'fr', 'count' => 3]])]))
-            ->withExtraData(fn (MenuNode $n): array => [
+            ->withExtraData(fn(MenuNode $n): array => [
                 'lang' => $n->getParam('lang'),
                 'count' => $n->getParam('count'),
                 'missing' => $n->getParam('missing'),
@@ -215,7 +215,7 @@ class MenuNodeTest extends TestCase
 
         $this->assertSame(
             [['lang' => 'fr', 'count' => 3, 'missing' => null]],
-            self::pick($menu->setMenu()->toTemplate(), 'lang', 'count', 'missing')
+            self::pick($menu->setMenu()->toTemplate(), 'lang', 'count', 'missing'),
         );
     }
 
@@ -250,7 +250,7 @@ class MenuNodeTest extends TestCase
             ->setNodeAppendChildrenCallback(function (MenuNode $n) use ($name, $value): void {
                 $n->set($name, $value);
             })
-            ->withExtraData(fn (MenuNode $n): array => ['component' => $n->getComponent(), 'params' => $n->getParams()]);
+            ->withExtraData(fn(MenuNode $n): array => ['component' => $n->getComponent(), 'params' => $n->getParams()]);
 
         $this->assertSame($expected, $menu->setMenu()->toTemplate()[0][$key]);
     }
@@ -278,8 +278,8 @@ class MenuNodeTest extends TestCase
     private static function pick(array $items, string ...$keys): array
     {
         return array_map(
-            fn (array $item): array => array_combine($keys, array_map(fn (string $k): mixed => $item[$k], $keys)),
-            $items
+            fn(array $item): array => array_combine($keys, array_map(fn(string $k): mixed => $item[$k], $keys)),
+            $items,
         );
     }
 

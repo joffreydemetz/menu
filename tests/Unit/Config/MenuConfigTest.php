@@ -106,7 +106,7 @@ class MenuConfigTest extends TestCase
 
         $this->assertSame(
             [$expected, $expected, $expected, $expected],
-            [$config->getPublicPath(), $config->getRootPath(), $config->getRequestUri(), $config->getBaseUrl()]
+            [$config->getPublicPath(), $config->getRootPath(), $config->getRequestUri(), $config->getBaseUrl()],
         );
     }
 }

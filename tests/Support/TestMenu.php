@@ -18,9 +18,7 @@ final class TestMenu extends AbstractMenu
     private ?\Closure $containerAttributes = null;
 
     /** @param list<\stdClass> $items */
-    public function __construct(private array $items = [])
-    {
-    }
+    public function __construct(private array $items = []) {}
 
     /**
      * An item exposing every property appendItems() reads, defaulted.

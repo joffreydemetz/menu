@@ -17,8 +17,7 @@ class AbstractMenuTest extends TestCase
 
     public function testSubclassWithoutItemsRendersAnEmptyMenu(): void
     {
-        $menu = new class extends AbstractMenu {
-        };
+        $menu = new class extends AbstractMenu {};
 
         $this->assertSame([], $menu->setMenu()->toTemplate());
     }
@@ -38,7 +37,7 @@ class AbstractMenuTest extends TestCase
 
         $this->assertSame(
             ['Home', 'Blog', 'Blog/Archive', 'Blog/Archive/Old', 'Blog/News', 'Contact'],
-            self::paths($menu->setMenu()->toTemplate())
+            self::paths($menu->setMenu()->toTemplate()),
         );
     }
 
@@ -57,7 +56,7 @@ class AbstractMenuTest extends TestCase
                 'modal' => 'preview',
                 'params' => ['lang' => 'fr'],
             ]),
-        ]))->withExtraData(fn (MenuNode $n): array => [
+        ]))->withExtraData(fn(MenuNode $n): array => [
             'component' => $n->getComponent(),
             'params' => $n->getParams(),
         ]);
@@ -258,7 +257,7 @@ class AbstractMenuTest extends TestCase
 
         $this->assertSame(
             ['Blog', 'Blog/News', 'Blog/News/Today'],
-            self::activePaths($menu->setMenu()->toTemplate())
+            self::activePaths($menu->setMenu()->toTemplate()),
         );
     }
 
@@ -294,7 +293,7 @@ class AbstractMenuTest extends TestCase
                 TestMenu::item(['title' => 'News', 'link' => '/blog/news/']),
                 TestMenu::item(['title' => 'Archive', 'link' => '/blog/archive/']),
             ]]),
-        ]))->setNodeActiveCallback(fn (MenuNode $n): bool => '/blog/news/' === $n->getLink());
+        ]))->setNodeActiveCallback(fn(MenuNode $n): bool => '/blog/news/' === $n->getLink());
         $menu->activeRoute = '/blog/news/some-article/';
 
         $this->assertSame(['Blog', 'Blog/News'], self::activePaths($menu->setMenu()->toTemplate()));
@@ -348,15 +347,15 @@ class AbstractMenuTest extends TestCase
 
         $this->assertSame(
             ['route', 'separator', 'active', 'modal', 'slug', 'icon', 'target', 'id', 'class', 'title'],
-            array_keys($menu->setMenu()->toTemplate()[0])
+            array_keys($menu->setMenu()->toTemplate()[0]),
         );
     }
 
     public function testAttributeFormattersAddContainerAndLinkAttrsFirst(): void
     {
         $menu = (new TestMenu([TestMenu::item(['id' => 1, 'title' => 'Blog', 'link' => '/blog/'])]))
-            ->withContainerAttributes(fn (MenuNode $n): array => ['class' => 'nav-item', 'data-id' => (string) $n->getId()])
-            ->withLinkAttributes(fn (MenuNode $n): array => ['href' => $n->getLink(), 'class' => 'nav-link']);
+            ->withContainerAttributes(fn(MenuNode $n): array => ['class' => 'nav-item', 'data-id' => (string) $n->getId()])
+            ->withLinkAttributes(fn(MenuNode $n): array => ['href' => $n->getLink(), 'class' => 'nav-link']);
 
         $this->assertSame([[
             'containerAttrs' => ['class' => 'nav-item', 'data-id' => '1'],
@@ -378,14 +377,14 @@ class AbstractMenuTest extends TestCase
     {
         $menu = (new TestMenu([
             TestMenu::item(['title' => 'Blog', 'children' => [TestMenu::item(['title' => 'News'])]]),
-        ]))->withExtraData(fn (MenuNode $n): array => ['badge' => strtolower($n->getTitle())]);
+        ]))->withExtraData(fn(MenuNode $n): array => ['badge' => strtolower($n->getTitle())]);
 
         $blog = $menu->setMenu()->toTemplate()[0];
 
         $this->assertSame(
             // 1.1.0: a node with rendered children is a dropdown, its attributes come first
             ['containerAttrs', 'linkAttrs', 'route', 'separator', 'active', 'modal', 'slug', 'icon', 'target', 'id', 'class', 'title', 'badge', 'children'],
-            array_keys($blog)
+            array_keys($blog),
         );
         $this->assertSame('blog', $blog['badge']);
         $this->assertSame('news', $blog['children'][0]['badge']);
@@ -490,8 +489,8 @@ class AbstractMenuTest extends TestCase
     public function testTheDropdownClassesJoinTheFormattersClassesOnce(): void
     {
         $menu = self::blogWithNews()
-            ->withContainerAttributes(fn (MenuNode $n): array => ['class' => 'nav-item dropdown', 'data-id' => (string) $n->getId()])
-            ->withLinkAttributes(fn (MenuNode $n): array => ['class' => 'nav-link']);
+            ->withContainerAttributes(fn(MenuNode $n): array => ['class' => 'nav-item dropdown', 'data-id' => (string) $n->getId()])
+            ->withLinkAttributes(fn(MenuNode $n): array => ['class' => 'nav-link']);
 
         $blog = $menu->setMenu()->toTemplate()[0];
 
@@ -555,7 +554,7 @@ class AbstractMenuTest extends TestCase
     public function testRouteCallbackCanRewriteTheRenderedRoute(): void
     {
         $menu = (new TestMenu([TestMenu::item(['title' => 'Blog', 'link' => '/blog/'])]))
-            ->setNodeRouteCallback(fn (MenuNode $n): MenuNode => $n->setLink('/fr' . $n->getLink())->defRoute());
+            ->setNodeRouteCallback(fn(MenuNode $n): MenuNode => $n->setLink('/fr' . $n->getLink())->defRoute());
 
         $this->assertSame('/fr/blog/', $menu->setMenu()->toTemplate()[0]['route']);
     }
@@ -620,7 +619,7 @@ class AbstractMenuTest extends TestCase
         $menu = (new TestMenu([
             TestMenu::item(['title' => 'Blog', 'link' => '/blog/']),
             TestMenu::item(['title' => 'News', 'link' => '/news/']),
-        ]))->setNodeActiveCallback(fn (MenuNode $n) => '/blog/' === $n->getLink() ? 1 : 0);
+        ]))->setNodeActiveCallback(fn(MenuNode $n) => '/blog/' === $n->getLink() ? 1 : 0);
 
         $menu->activeRoute = '/elsewhere/';
 
